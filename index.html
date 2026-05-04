@@ -1,0 +1,1988 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Paper Trails | Printing Network Research</title>
+  <meta name="description"
+    content="Mapping the Printing Production Networks Through Image Recognition and GPS Sensors in Seoul's Chungmuro district.">
+
+  <!-- Fonts -->
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,700;0,800;1,700&display=swap"
+    rel="stylesheet">
+
+  <!-- GSAP + ScrollTrigger -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+
+  <!-- Lenis smooth scroll -->
+  <script src="https://unpkg.com/@studio-freight/lenis@1.0.39/dist/lenis.min.js"></script>
+
+  <style>
+    /* ── Reset & Base ── */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    ::-webkit-scrollbar {
+      display: none;
+    }
+
+    html {
+      scrollbar-width: none;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #faf9f7;
+      color: #1a1a1a;
+      overflow-x: hidden;
+      -ms-overflow-style: none;
+    }
+
+    /* ── Paper Texture ── */
+    /* Uses multiply blend mode: dark grain specks darken the white bg visibly */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9990;
+      opacity: 0.22;
+      mix-blend-mode: multiply;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 300px 300px;
+    }
+
+
+    /* ── Typography ── */
+    .font-serif {
+      font-family: 'Playfair Display', serif;
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: #9a8c7a;
+    }
+
+    .section-num {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.2em;
+      color: #c8a96e;
+    }
+
+    .section-h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(36px, 5vw, 64px);
+      font-weight: 700;
+      color: #1a1a1a;
+      line-height: 1.1;
+    }
+
+    /* ── Custom Cursor ── */
+    * {
+      cursor: none;
+    }
+
+    #cursor-dot {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 8px;
+      height: 8px;
+      background: #fff;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 10000;
+      transform: translate(-50%, -50%);
+      mix-blend-mode: difference;
+      will-change: transform;
+    }
+
+    #cursor-follower {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 40px;
+      height: 40px;
+      border: 1.5px solid #fff;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%);
+      mix-blend-mode: difference;
+      will-change: transform;
+      /* transition only for hover expand, not for movement */
+      transition: width 0.25s cubic-bezier(0.25, 1, 0.5, 1),
+        height 0.25s cubic-bezier(0.25, 1, 0.5, 1),
+        background 0.25s ease,
+        border-color 0.25s ease;
+    }
+
+    /* Hover expansion state */
+    #cursor-follower.is-hovering {
+      width: 80px;
+      height: 80px;
+      background: #fff;
+      border-color: transparent;
+    }
+
+    #cursor-dot.is-hovering {
+      transform: translate(-50%, -50%) scale(0);
+    }
+
+    /* ── Loader ── */
+    #loader {
+      position: fixed;
+      inset: 0;
+      background: #fff;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #loader-title {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(40px, 8vw, 100px);
+      font-style: italic;
+      color: #1a1a1a;
+      transform: translateY(120%);
+      opacity: 0;
+    }
+
+    #loader-sub {
+      font-size: 11px;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: #9a8c7a;
+      margin-top: 16px;
+      transform: translateY(40px);
+      opacity: 0;
+    }
+
+    #loader-line {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 2px;
+      background: #c8a96e;
+      width: 0%;
+      transition: none;
+    }
+
+    #navbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      z-index: 100;
+      padding: 24px 48px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      opacity: 0;
+      transform: translateY(-20px);
+      /* mix-blend-mode on the whole bar so all children invert together */
+      mix-blend-mode: difference;
+      transition: background 0.4s, padding 0.4s, backdrop-filter 0.4s, border-bottom 0.4s;
+    }
+
+    #navbar.nav-scrolled {
+      background: rgba(14, 14, 14, 0.7);
+      backdrop-filter: blur(12px);
+      padding: 16px 48px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .nav-logo {
+      font-family: 'Playfair Display', serif;
+      font-size: 20px;
+      font-style: italic;
+      color: #fff;
+      text-decoration: none;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 36px;
+      list-style: none;
+    }
+
+    .nav-links a {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #fff;
+      /* must be white for difference blend to invert */
+      text-decoration: none;
+      /* Remove opacity — it breaks mix-blend-mode inheritance:
+         a semi-transparent element composites BEFORE blending the parent,
+         so the inversion disappears. Use letter-spacing/weight for visual weight instead. */
+      font-weight: 500;
+      /* slightly lighter than logo to differentiate */
+      transition: font-weight 0.2s, letter-spacing 0.2s;
+    }
+
+    .nav-links a:hover {
+      font-weight: 700;
+      letter-spacing: 0.2em;
+    }
+
+    /* ── Reveal Animation ── */
+    .reveal-wrap {
+      display: inline-block;
+      overflow: hidden;
+      vertical-align: top;
+    }
+
+    .reveal-text {
+      display: inline-block;
+      opacity: 0;
+      transform: translateY(100%);
+    }
+
+    /* ── Marquee ── */
+    @keyframes marquee-left {
+      0% {
+        transform: translateX(0);
+      }
+
+      100% {
+        transform: translateX(-50%);
+      }
+    }
+
+    .marquee-track {
+      display: inline-block;
+      white-space: nowrap;
+      animation: marquee-left 30s linear infinite;
+    }
+
+    /* ────────────────────────────────────
+       SECTION 1 – HERO
+    ──────────────────────────────────── */
+    #hero {
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      overflow: hidden;
+      background: #0e0e0e;
+    }
+
+    #hero-iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      opacity: 0.75;
+    }
+
+    #hero-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to bottom, rgba(14, 14, 14, 0.6) 0%, rgba(14, 14, 14, 0.4) 50%, rgba(14, 14, 14, 0.7) 100%);
+      z-index: 2;
+    }
+
+    #hero-content {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 64px 56px;
+    }
+
+    #hero-eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: #c8a96e;
+      margin-bottom: 20px;
+      opacity: 0;
+    }
+
+    #hero-title {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(56px, 10vw, 140px);
+      font-style: italic;
+      color: #fff;
+      line-height: 0.9;
+      margin-bottom: 32px;
+      overflow: hidden;
+    }
+
+    #hero-title span {
+      display: block;
+      transform: translateY(120%);
+    }
+
+    #hero-subtitle {
+      font-size: clamp(13px, 1.4vw, 17px);
+      font-weight: 400;
+      color: rgba(255, 255, 255, 0.7);
+      max-width: 560px;
+      line-height: 1.7;
+      transform: translateY(24px);
+      opacity: 0;
+    }
+
+    #hero-scroll {
+      position: absolute;
+      bottom: 40px;
+      right: 56px;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.4);
+    }
+
+    #hero-scroll-line {
+      width: 40px;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.3);
+      transform-origin: left;
+    }
+
+    /* ── Lightbox Overlay ── */
+    #lightbox-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.92);
+      backdrop-filter: blur(15px);
+      z-index: 20000;
+      display: none;
+      opacity: 0;
+      cursor: zoom-out;
+      align-items: center;
+      justify-content: center;
+      padding: 40px;
+      transition: opacity 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+    }
+
+    #lightbox-overlay.is-active {
+      display: flex;
+      opacity: 1;
+    }
+
+    #lightbox-img {
+      max-width: 90vw;
+      max-height: 85vh;
+      object-fit: contain;
+      box-shadow: 0 40px 100px rgba(0, 0, 0, 0.6);
+      transform: scale(0.95);
+      transition: transform 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    #lightbox-overlay.is-active #lightbox-img {
+      transform: scale(1);
+    }
+
+    #lightbox-close {
+      position: absolute;
+      top: 40px;
+      right: 48px;
+      color: rgba(255, 255, 255, 0.6);
+      font-size: 11px;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      font-weight: 700;
+      pointer-events: none;
+    }
+
+    /* ────────────────────────────────────
+       MARQUEE DIVIDER
+    ──────────────────────────────────── */
+    .marquee-section {
+      background: #1a1a1a;
+      color: #fff;
+      padding: 20px 0;
+      overflow: hidden;
+      transform: rotate(-1deg) scaleX(1.05);
+      margin: -20px 0;
+      position: relative;
+      z-index: 10;
+    }
+
+    .marquee-section .marquee-track {
+      font-size: clamp(18px, 3vw, 36px);
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .marquee-section .dot {
+      color: #c8a96e;
+      margin: 0 24px;
+    }
+
+    /* ────────────────────────────────────
+       SECTION 2 – RESEARCH BACKGROUND (Horizontal)
+    ──────────────────────────────────── */
+    #background {
+      position: relative;
+      background: #faf9f7;
+      overflow: visible;
+      padding: 0;
+    }
+
+    #horizontal-container {
+      position: relative;
+      height: 350vh;
+      /* Adjust length of scroll */
+      background: #faf9f7;
+    }
+
+    #background-sticky {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      width: 100%;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    #horizontal-track {
+      display: flex;
+      padding-left: 56px;
+      padding-right: 20vw;
+      width: max-content;
+      gap: 120px;
+      align-items: center;
+    }
+
+    .bg-slides-header {
+      flex-shrink: 0;
+      width: 400px;
+      margin-right: 40px;
+    }
+
+    .bg-slide {
+      flex-shrink: 0;
+      display: flex;
+      gap: 48px;
+      background: transparent;
+    }
+
+    /* Left-Right Layout for Card 1 */
+    .bg-slide-row {
+      flex-direction: row;
+      align-items: center;
+      width: 1400px;
+    }
+
+    /* Top-Bottom Layout for Card 2 & 3 */
+    .bg-slide-col {
+      flex-direction: column;
+      width: 800px;
+    }
+
+    .fig-img-container {
+      perspective: 1500px;
+      flex-shrink: 0;
+    }
+
+    .fig-img-container-row {
+      width: 850px;
+    }
+
+    .fig-img-container-col {
+      width: 100%;
+    }
+
+    .fig-img-wrap {
+      background: #fff;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.08);
+      overflow: hidden;
+    }
+
+    .fig-img-wrap img {
+      width: 100%;
+      height: auto;
+      display: block;
+      pointer-events: auto;
+      cursor: zoom-in;
+    }
+
+    .fig-caption {
+      font-size: 11px;
+      color: #9a8c7a;
+      margin-top: 24px;
+      letter-spacing: 0.12em;
+    }
+
+    .fig-text-block {
+      max-width: 520px;
+    }
+
+    .fig-text-block p {
+      font-size: 15px;
+      line-height: 1.8;
+      color: #4a4a4a;
+    }
+
+    .bg-slide-col .fig-text-block {
+      margin-top: 24px;
+      max-width: 100%;
+    }
+
+    .video-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 24px;
+      padding: 12px 24px;
+      border: 1.5px solid #1a1a1a;
+      border-radius: 50px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #1a1a1a;
+      text-decoration: none;
+      transition: background 0.3s, color 0.3s;
+    }
+
+    .video-link:hover {
+      background: #1a1a1a;
+      color: #fff;
+    }
+
+    .video-link .play-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #c8a96e;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .video-link .play-icon::after {
+      content: '';
+      border-style: solid;
+      border-width: 4px 0 4px 7px;
+      border-color: transparent transparent transparent #fff;
+      margin-left: 2px;
+    }
+
+    /* ────────────────────────────────────
+       SECTION 3 – RESULT 1: NETWORK
+    ──────────────────────────────────── */
+    #result1 {
+      position: relative;
+      background: #fff;
+    }
+
+    .result-header {
+      padding: 100px 56px 60px;
+      display: flex;
+      gap: 24px;
+      align-items: flex-start;
+    }
+
+    .iframe-container {
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      border-radius: 0;
+    }
+
+    .iframe-container iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+
+    /* Overlay boxes for network.html storytelling */
+    .box-panels {
+      padding: 64px 56px;
+      background: #faf9f7;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    .box-panel {
+      background: #fff;
+      border-radius: 14px;
+      padding: 36px 32px;
+      border: 1px solid #ede9e3;
+      transition: box-shadow 0.3s, transform 0.3s;
+    }
+
+    .box-panel:hover {
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.07);
+      transform: translateY(-4px);
+    }
+
+    .box-label {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #c8a96e;
+      margin-bottom: 12px;
+    }
+
+    .box-panel h3 {
+      font-family: 'Playfair Display', serif;
+      font-size: 20px;
+      font-weight: 700;
+      color: #1a1a1a;
+      margin-bottom: 14px;
+    }
+
+    .box-panel p {
+      font-size: 14px;
+      line-height: 1.8;
+      color: #5a5a5a;
+    }
+
+    /* ────────────────────────────────────
+       SECTION 4 – RESULT 2: PYRAMID
+    ──────────────────────────────────── */
+    #result2 {
+      padding: 120px 56px;
+      background: #1a1a1a;
+      color: #fff;
+      overflow: hidden;
+      /* Animation starting state for blob mask */
+      clip-path: circle(0% at 50% 50%);
+      will-change: clip-path;
+    }
+
+    #result2 .result-header {
+      padding: 0 0 60px 0;
+    }
+
+    #result2 .section-num {
+      color: #c8a96e;
+    }
+
+    #result2 .section-h2 {
+      color: #fff;
+    }
+
+    #result2 .eyebrow {
+      color: #9a8c7a;
+    }
+
+    .result2-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 64px;
+      align-items: center;
+    }
+
+    .result2-img {
+      position: relative;
+    }
+
+    .result2-img-wrap {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .result2-img-wrap img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .result2-text p {
+      font-size: 15px;
+      line-height: 1.85;
+      color: rgba(255, 255, 255, 0.65);
+      margin-bottom: 24px;
+    }
+
+    .tier-list {
+      list-style: none;
+      margin: 16px 0;
+    }
+
+    .tier-list li {
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+
+    .tier-badge {
+      flex-shrink: 0;
+      width: 100px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      padding: 4px 4px;
+      border-radius: 20px;
+      text-align: center;
+    }
+
+    .tier-badge.core {
+      background: #c8a96e;
+      color: #1a1a1a;
+    }
+
+    .tier-badge.secondary {
+      background: rgba(200, 169, 110, 0.25);
+      color: #c8a96e;
+    }
+
+    .tier-badge.peripheral {
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.5);
+    }
+
+    .tier-list li p {
+      font-size: 13px;
+      line-height: 1.7;
+      color: rgba(255, 255, 255, 0.55);
+    }
+
+    .node-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 20px;
+      padding: 14px 32px;
+      background: #c8a96e;
+      border-radius: 50px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #1a1a1a;
+      text-decoration: none;
+      transition: background 0.3s, transform 0.2s;
+    }
+
+    .node-btn:hover {
+      background: #d4b97e;
+      transform: translateY(-2px);
+    }
+
+    /* ────────────────────────────────────
+       SECTION 5 – RESULT 3: DRIVERS
+    ──────────────────────────────────── */
+    #result3 {
+      background: #faf9f7;
+    }
+
+    #result3 .result-header {
+      background: #faf9f7;
+    }
+
+    .drivers-iframe-wrap {
+      width: 100%;
+      height: 100vh;
+      position: relative;
+    }
+
+    .drivers-iframe-wrap iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+
+    .drivers-grid {
+      padding: 64px 56px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .driver-card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 28px 24px;
+      border: 1px solid #ede9e3;
+      transition: box-shadow 0.3s, transform 0.3s;
+    }
+
+    .driver-card:hover {
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.07);
+      transform: translateY(-4px);
+    }
+
+    .driver-card:nth-child(4),
+    .driver-card:nth-child(5) {
+      grid-column: span 1;
+    }
+
+    /* center last row of 2 */
+    .drivers-grid-last {
+      padding: 0 56px 64px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+      max-width: 820px;
+    }
+
+    .driver-num {
+      font-size: 32px;
+      font-weight: 900;
+      color: #ede9e3;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 8px;
+    }
+
+    .driver-role {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #c8a96e;
+      margin-bottom: 10px;
+    }
+
+    .driver-name {
+      font-family: 'Playfair Display', serif;
+      font-size: 20px;
+      font-weight: 700;
+      color: #1a1a1a;
+      margin-bottom: 14px;
+    }
+
+    .driver-card p {
+      font-size: 13px;
+      line-height: 1.75;
+      color: #6a6a6a;
+    }
+
+    /* ────────────────────────────────────
+       SECTION 6 – CONCLUSION
+    ──────────────────────────────────── */
+    #conclusion {
+      position: relative;
+      background: #0e0e0e;
+      overflow: hidden;
+    }
+
+    #conclusion-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.7;
+      /* Increased to make it clearly a video */
+      mix-blend-mode: screen;
+      /* Optional: help it blend but keep highlights */
+    }
+
+    #conclusion-overlay {
+      position: absolute;
+      inset: 0;
+      /* Top part mostly clear to show video, bottom dark to ensure text legibility */
+      background: linear-gradient(to left,
+          rgba(14, 14, 14, 0.1) 0%,
+          rgba(14, 14, 14, 0.3) 20%,
+          rgba(14, 14, 14, 0.85) 100%);
+    }
+
+    #conclusion-content {
+      position: relative;
+      z-index: 2;
+      padding: 120px 56px 100px;
+      min-height: 80vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      max-width: 900px;
+    }
+
+    #conclusion .section-num {
+      color: #c8a96e;
+      margin-bottom: 16px;
+      display: block;
+    }
+
+    #conclusion .section-h2 {
+      color: #fff;
+      margin-bottom: 40px;
+    }
+
+    #conclusion-text {
+      font-size: 16px;
+      line-height: 1.9;
+      color: rgba(255, 255, 255, 0.62);
+      max-width: 700px;
+    }
+
+    #conclusion-text em {
+      color: rgba(255, 255, 255, 0.85);
+      font-style: normal;
+      font-weight: 500;
+    }
+
+    /* ── Footer ── */
+    footer {
+      background: #0a0a0a;
+      color: #fff;
+      min-height: 100vh;
+      padding: 120px 80px 80px;
+      box-sizing: border-box;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: 80px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    footer::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(to right, transparent, #c8a96e 30%, #c8a96e 70%, transparent);
+      opacity: 0.5;
+    }
+
+    .footer-top {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 80px;
+      align-items: stretch;
+    }
+
+    .footer-brand {
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+      justify-content: space-between;
+    }
+
+    .footer-wordmark {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(40px, 5vw, 72px);
+      font-weight: 700;
+      font-style: italic;
+      color: #fff;
+      line-height: 1;
+      letter-spacing: -0.02em;
+    }
+
+    .footer-abstract {
+      font-size: 14px;
+      line-height: 1.9;
+      color: rgba(255, 255, 255, 0.5);
+      max-width: 560px;
+    }
+
+    .footer-abstract strong {
+      color: rgba(255, 255, 255, 0.85);
+      font-weight: 500;
+    }
+
+    .footer-sup {
+      font-size: 10px;
+      vertical-align: super;
+      color: #c8a96e;
+    }
+
+    .footer-right {
+      display: flex;
+      flex-direction: column;
+      gap: 56px;
+    }
+
+    .footer-section-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: #c8a96e;
+      margin-bottom: 20px;
+    }
+
+    .footer-team-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .footer-team-item {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      padding: 3px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .footer-team-item:first-child {
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .footer-team-name {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.8);
+      font-weight: 500;
+    }
+
+    .footer-team-role {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.35);
+      line-height: 1.5;
+    }
+
+    .footer-team-director {
+      margin-top: 16px;
+      padding: 12px 0 0;
+    }
+
+    .footer-team-director .footer-team-name {
+      color: #c8a96e;
+      font-size: 13px;
+    }
+
+    .footer-publication {
+      font-size: 12px;
+      line-height: 1.9;
+      color: rgba(255, 255, 255, 0.45);
+    }
+
+    .footer-publication em {
+      color: rgba(255, 255, 255, 0.7);
+      font-style: italic;
+    }
+
+    .footer-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-top: 40px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .footer-bottom-left {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.2);
+      letter-spacing: 0.1em;
+    }
+
+    .footer-cire-link {
+      font-size: 12px;
+      color: #c8a96e;
+      text-decoration: none;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      font-weight: 600;
+      transition: opacity 0.2s;
+    }
+
+    .footer-cire-link:hover {
+      opacity: 0.7;
+    }
+
+    /* ── Utility ── */
+    .separator {
+      width: 40px;
+      height: 1px;
+      background: #c8a96e;
+      margin: 24px 0;
+    }
+
+    /* ── Scroll progress bar ── */
+    #progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 2px;
+      background: #c8a96e;
+      z-index: 200;
+      width: 0%;
+      transition: width 0.05s linear;
+    }
+
+    /* ── Demographic Analysis ── */
+    .demo-analysis-wrapper {
+      padding: 100px 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      width: 100%;
+      background: transparent;
+      box-sizing: border-box;
+    }
+    
+    .demo-analysis-inner {
+      display: flex;
+      align-items: center;
+      gap: 80px;
+      width: 100%;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+    
+    .demo-img-container {
+      flex: 1.2;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    
+    .demo-text-container {
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+
+      /* ── 0. Disable Custom Cursor ── */
+      * {
+        cursor: auto !important;
+      }
+      #cursor-dot, #cursor-follower {
+        display: none !important;
+      }
+
+      /* ── 1. Unified typography scale ── */
+      body { font-size: 13px; }
+
+      .eyebrow { font-size: 10px; letter-spacing: 0.18em; }
+      .section-num { font-size: 11px; }
+
+      .section-h2 {
+        font-size: clamp(24px, 7vw, 34px) !important;
+        line-height: 1.15 !important;
+      }
+
+      /* All body-level paragraph text */
+      p, .fig-text-block p, .driver-card p, .box-panel p,
+      .result2-text p, .tier-list li p, .demo-text-container p,
+      #conclusion-text, .footer-abstract, .footer-publication {
+        font-size: 13px !important;
+        line-height: 1.65 !important;
+      }
+
+      /* Small label text */
+      .box-label, .driver-role, .driver-num,
+      .driver-name, .fig-caption { font-size: 11px !important; }
+
+      .driver-name { font-size: 16px !important; }
+      .driver-num  { font-size: 24px !important; }
+
+      /* ── 2. Navbar ── */
+      #navbar { padding: 16px 20px; }
+      .nav-links { display: none; }
+
+      /* ── 3. Hero ── */
+      #hero-title {
+        font-size: clamp(42px, 14vw, 72px);
+        margin-bottom: 16px;
+      }
+      #hero-content {
+        padding: 40px 20px;
+      }
+      #hero-subtitle { font-size: 13px; }
+      #hero-scroll { right: 20px; }
+
+      /* ── 4. Section 2: Research Background (horizontal scroll → vertical stack) ──
+         The horizontal track stays horizontal inside its sticky container,
+         but we reduce the panel sizes so they're comfortably readable. */
+      #horizontal-container { height: 280vh; }
+
+      #horizontal-track {
+        gap: 32px;
+        padding-left: 20px;
+        padding-right: 20px;
+        align-items: flex-start;
+      }
+
+      .bg-slides-header {
+        width: 70vw;
+        flex-shrink: 0;
+      }
+
+      /* Card 1 (left-right layout) → stack vertically */
+      .bg-slide-row {
+        flex-direction: column;
+        width: 82vw;
+        gap: 16px;
+        align-items: flex-start;
+      }
+
+      /* Card 2, 3, 4 (top-bottom layout) */
+      .bg-slide-col {
+        width: 82vw;
+        gap: 16px;
+      }
+
+      .fig-img-container-row { width: 100%; }
+
+      /* Constrain images so text fits below them */
+      .fig-img-wrap img {
+        width: 100%;
+        max-height: 38vh;
+        object-fit: cover;
+        display: block;
+      }
+
+      .fig-text-block { max-width: 100%; }
+
+      /* ── 5. Section 3: Network (result1) ── */
+      .result-header {
+        padding: 50px 20px 32px;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .iframe-container { height: 75vh; }
+
+      .box-panels {
+        grid-template-columns: 1fr;
+        padding: 32px 20px;
+        gap: 14px;
+      }
+      .box-panel { padding: 20px 16px; }
+      .box-panel h3 { font-size: 16px !important; margin-bottom: 8px; }
+
+      /* ── 6. Section 4: Pyramid (result2) ── */
+      #result2 {
+        padding: 48px 20px;
+      }
+      #result2 .result-header { padding: 0 0 32px; }
+
+      .result2-grid {
+        grid-template-columns: 1fr;
+        gap: 28px;
+      }
+      /* Image first, text below */
+      .result2-img { order: -1; }
+      .result2-img-wrap img {
+        width: 100%;
+        max-height: 40vh;
+        object-fit: contain;
+      }
+
+      .tier-badge { width: 80px; font-size: 9px !important; }
+
+      /* ── 7. Section 5: Drivers ── */
+      #result3 .result-header {
+        padding: 50px 20px 32px;
+      }
+      .drivers-iframe-wrap { height: 75vh; }
+
+      .drivers-grid {
+        grid-template-columns: 1fr;
+        padding: 28px 20px;
+        gap: 14px;
+      }
+      .drivers-grid-last {
+        grid-template-columns: 1fr;
+        padding: 0 20px 32px;
+      }
+
+      /* Figure 10: demographic analysis — stack vertically, image capped */
+      .demo-analysis-wrapper {
+        padding: 40px 20px;
+        min-height: auto;
+      }
+      .demo-analysis-inner {
+        flex-direction: column;
+        gap: 24px;
+      }
+      .demo-img-container { width: 100%; flex: none; }
+      .demo-img-container .fig-img-wrap img {
+        max-height: 38vh;
+        object-fit: contain;
+        width: 100%;
+      }
+      .demo-text-container { flex: none; width: 100%; }
+
+      /* ── 8. Section 6: Conclusion ── */
+      #conclusion-content {
+        padding: 60px 20px 48px;
+        min-height: auto;
+        max-width: 100%;
+      }
+
+      /* ── 9. Footer ── */
+      footer {
+        padding: 48px 20px 36px;
+        gap: 48px;
+        min-height: auto;
+      }
+      .footer-top {
+        grid-template-columns: 1fr;
+        gap: 36px;
+      }
+      .footer-wordmark { font-size: clamp(32px, 10vw, 48px); }
+      .footer-bottom {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
+        padding-top: 24px;
+      }
+      .footer-team-item {
+        grid-template-columns: 1fr;
+        gap: 2px;
+        padding: 6px 0;
+      }
+    }
+
+    /* Very small screens */
+    @media (max-width: 400px) {
+      .bg-slide-row,
+      .bg-slide-col,
+      .bg-slides-header {
+        width: 88vw;
+      }
+      #horizontal-container { height: 320vh; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Progress -->
+  <div id="progress-bar"></div>
+
+  <!-- Custom Cursor -->
+  <div id="cursor-dot"></div>
+  <div id="cursor-follower"></div>
+
+  <!-- Loader -->
+  <div id="loader">
+    <div id="loader-title">Paper Trails</div>
+    <div id="loader-sub">Chungmuro Network Research</div>
+    <div id="loader-line"></div>
+  </div>
+
+  <!-- Lightbox Overlay -->
+  <div id="lightbox-overlay">
+    <div id="lightbox-close">Click anywhere to close</div>
+    <img id="lightbox-img" src="" alt="Zoomed research diagram">
+  </div>
+
+  <!-- Nav -->
+  <nav id="navbar">
+    <a class="nav-logo hover-target" href="#">Paper Trails</a>
+    <ul class="nav-links">
+      <li><a href="#background" class="hover-target">Introduction</a></li>
+      <li><a href="#result1" class="hover-target">Network</a></li>
+      <li><a href="#result2" class="hover-target">Hierarchy</a></li>
+      <li><a href="#result3" class="hover-target">Drivers</a></li>
+      <li><a href="#conclusion" class="hover-target">Conclusion</a></li>
+    </ul>
+  </nav>
+
+  <main>
+    <!-- ═══════════════════════════════════
+         SECTION 1 — HERO
+    ═══════════════════════════════════ -->
+    <section id="hero">
+      <iframe id="hero-iframe" src="trajectory.html" scrolling="no" title="Trajectory visualization"></iframe>
+      <div id="hero-overlay"></div>
+      <div id="hero-content">
+        <div id="hero-eyebrow">Seoul, South Korea · Chungmuro</div>
+        <h1 id="hero-title" class="font-serif">
+          <span>Paper</span>
+          <span>Trails</span>
+        </h1>
+        <p id="hero-subtitle">
+          Mapping the Printing Production Networks<br>
+          Using DIY Sensors and Image Processing
+        </p>
+      </div>
+      <div id="hero-scroll">
+        <div id="hero-scroll-line"></div>
+        Scroll to explore
+      </div>
+    </section>
+
+
+
+    <!-- ═══════════════════════════════════
+         SECTION 2 — RESEARCH BACKGROUND
+    ═══════════════════════════════════ -->
+    <section id="background">
+      <div id="horizontal-container">
+        <div id="background-sticky">
+          <div id="horizontal-track">
+
+            <div class="bg-slides-header">
+              <span class="section-num">02</span>
+              <p class="eyebrow" style="margin-top: 12px;">Research Background</p>
+              <h2 class="section-h2" style="margin-top: 20px;">The Chungmuro<br>Printing Cluster</h2>
+            </div>
+
+            <!-- Card 1: Left-Right -->
+            <div class="bg-slide bg-slide-row">
+              <div class="fig-img-container fig-img-container-row">
+                <div class="fig-img-wrap">
+                  <img src="Figure 1.jpg" alt="Chungmuro printing cluster aerial view">
+                </div>
+                <p class="fig-caption">The Chungmuro printing cluster in Seoul, South Korea</p>
+              </div>
+              <div class="fig-text-block">
+                <p>The Chungmuro printing cluster in Seoul, South Korea, is the city's largest agglomeration of
+                  small-scale
+                  printing firms. Its high-density, cluster-based configuration was established by historical mass
+                  relocations
+                  in the 1980s. This extreme geographical co-location allows it to function as a highly specialized
+                  network
+                  capable of handling <strong>multi-variety, small-batch, and high-timeliness orders</strong>, while its
+                  strategic central urban location offers essential logistical accessibility and rapid turnarounds.</p>
+              </div>
+            </div>
+
+            <!-- Card 2: Top-Bottom -->
+            <div class="bg-slide bg-slide-col">
+              <div class="fig-img-container fig-img-container-col">
+                <div class="fig-img-wrap">
+                  <img src="Figure 2.jpg" alt="Production network actors">
+                </div>
+                <p class="fig-caption">The interdependent production network actors</p>
+              </div>
+              <div class="fig-text-block">
+                <p>This interdependent production network, often called <strong>"one giant factory,"</strong> relies on
+                  key
+                  actors to transform the Chungmuro district into an efficient logistics system.</p>
+                <div class="separator"></div>
+                <p><strong>Design Offices</strong> orchestrate complex orders; <strong>Subcontractors</strong> handle
+                  micro-processes; and the <strong>"Sambali" drivers</strong> connect workshops.</p>
+              </div>
+            </div>
+
+            <!-- Card 3: Top-Bottom -->
+            <div class="bg-slide bg-slide-col">
+              <div class="fig-img-container fig-img-container-col">
+                <div class="fig-img-wrap">
+                  <img src="Figure 3.jpg" alt="DIY sensor kit on motorcycle">
+                </div>
+                <p class="fig-caption">DIY sensor kit: GPS + GoPro</p>
+              </div>
+              <div class="fig-text-block">
+                <p>The <strong>DIY sensor kit</strong> (GPS + GoPro) captured movement data within the printing cluster.
+                  The <strong>GPS</strong> recorded location and time, while the <strong>GoPro</strong> tracked
+                  activities at every stop.</p>
+                <a href="https://youtu.be/r0ethFLl36A?si=7eh3kO1d4p2Kbn04" target="_blank" rel="noopener"
+                  class="video-link">
+                  <div class="play-icon"></div>
+                  Watch Collection Video
+                </a>
+              </div>
+            </div>
+
+            <!-- Card 4: Top-Bottom (New) -->
+            <div class="bg-slide bg-slide-col">
+              <div class="fig-img-container fig-img-container-col">
+                <div class="fig-img-wrap">
+                  <img src="Figure 4.png" alt="Driver cohort and data refined">
+                </div>
+                <p class="fig-caption">Driver cohort and refined data collection</p>
+              </div>
+              <div class="fig-text-block">
+                <p style="text-align: justify;">Ten male paper delivery drivers (age 50s–70s, 20–40 years of
+                  experience) were recruited via snowball sampling for data gathering between November 24 and December
+                  3, 2020. The cohort included seven freelance drivers, two drivers from a paper company, and one driver
+                  from a printing design office. The final dataset was refined to 13 days of "small data" from five
+                  selected drivers. This data logged GPS coordinates and matched them with activity state transitions
+                  (loading, unloading, break) identified via image recognition. The resulting records contained the
+                  driver ID, activity label, timestamps, dwell time, visitation frequency, and coordinates classified as
+                  Origins and Destinations (OD).</p>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+
+    <!-- ═══════════════════════════════════
+         SECTION 3 — RESULT 1: NETWORK
+    ═══════════════════════════════════ -->
+    <section id="result1">
+      <div class="result-header">
+        <span class="section-num">03</span>
+        <div>
+          <p class="eyebrow">Research Result 01</p>
+          <h2 class="section-h2 reveal-target">Production Network<br>Visualisation</h2>
+        </div>
+      </div>
+
+      <div class="iframe-container">
+        <iframe src="network.html" title="Network visualisation" allowfullscreen></iframe>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════
+         SECTION 4 — RESULT 2: HIERARCHY
+    ═══════════════════════════════════ -->
+    <section id="result2">
+      <div class="result-header">
+        <span class="section-num">04</span>
+        <div>
+          <p class="eyebrow" style="color:#9a8c7a;">Research Result 02</p>
+          <h2 class="section-h2 reveal-target" style="color:#fff;">The Three-Tiered<br>Pyramid Structure</h2>
+        </div>
+      </div>
+
+      <div class="result2-grid">
+        <div class="result2-img reveal-target">
+          <div class="result2-img-wrap">
+            <img src="Figure 9.jpg" alt="Three-tiered pyramid structure diagram">
+          </div>
+          <p class="fig-caption" style="margin-top: 20px; color: #9a8c7a;">The Three-Tiered Pyramid Structure
+            of Production</p>
+        </div>
+        <div class="result2-text">
+          <p>This industrial ecosystem is conceptualized as a <strong style="color:#fff;">three-tiered pyramid
+              structure</strong>, where the hierarchy is defined by structural importance and functional diversity.</p>
+
+          <ul class="tier-list">
+            <li>
+              <span class="tier-badge core">Core</span>
+              <p>Represents the absolute core, containing geographically central 'core hubs' and 'dynamic nexus' nodes
+                that integrate large-scale logistics and high-value post-processing, functioning as the network's
+                primary engine.</p>
+            </li>
+            <li>
+              <span class="tier-badge secondary">Secondary</span>
+              <p>Performs essential intermediary roles with more singular, stable functions, such as offset printing.
+                Acts as the bridge between peripheral producers and core service terminals.</p>
+            </li>
+            <li>
+              <span class="tier-badge peripheral">Peripheral</span>
+              <p>The largest group of nodes, acting as the primary production base. Exhibits highly predictable and
+                routine behavior with minimal logistical activity.</p>
+            </li>
+          </ul>
+
+          <p style="font-size:14px; line-height:1.8;">Overall, the structure reveals a natural flow where value and
+            finished products move from the Peripheral production base toward the Core service terminal for final
+            integration and distribution.</p>
+
+          <a href="app.html" target="_blank" class="node-btn">
+            Explore Industrial Reality of Node Network
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M5 12h14M12 5l7 7-7 7" />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════
+         SECTION 5 — RESULT 3: DRIVERS
+    ═══════════════════════════════════ -->
+    <section id="result3">
+      <div class="result-header">
+        <span class="section-num">05</span>
+        <div>
+          <p class="eyebrow">Research Result 03</p>
+          <h2 class="section-h2 reveal-target">Driver Strategies<br>&amp; Route Analysis</h2>
+        </div>
+      </div>
+
+      <div class="drivers-iframe-wrap">
+        <iframe src="driver.html" title="Driver route animation" allowfullscreen></iframe>
+      </div>
+
+      <!-- Demographic Analysis & Figure 10 (Side-by-Side) -->
+      <div class="demo-analysis-wrapper">
+        <div class="fig-combined-row reveal-target demo-analysis-inner">
+          <!-- Left: Image -->
+          <div class="fig-img-container demo-img-container">
+            <div class="fig-img-wrap" style="width: 100%;">
+              <img src="Figure 10.png" alt="Demographic and Strategy Analysis Diagram"
+                style="width: 100%; height: auto;">
+            </div>
+            <p class="fig-caption" style="text-align: center; margin-top: 16px;">Correlation between Driver
+              Maturity and
+              Operational Strategy</p>
+          </div>
+
+          <!-- Right: Analysis Text -->
+          <div class="demo-text-container">
+            <p style="font-size: 16px; line-height: 2; color: #4a4a4a; text-align: justify; margin: 0;">
+              The demographic data reveals a clear association between driver maturity and operational strategy.
+              The two oldest, most experienced drivers (ages 73 and 66) predominantly operate as <strong>Core
+                Strategists</strong>,
+              completing fewer stops (average 20 stops/day) at the highest centrality nodes. Conversely, the younger
+              drivers
+              (ages 58 and 60) work as <strong>Hybrid All-Rounders</strong>, undertaking substantially more trips
+              (average 62.5
+              stops/day) distributed across the network periphery. This pattern suggests an individual adaptation to
+              opportunities based on experience, which ultimately aggregates into essential network-level
+              complementarity,
+              ensuring comprehensive logistical services across all three tiers of the production ecosystem.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════
+         SECTION 6 — CONCLUSION
+    ═══════════════════════════════════ -->
+    <section id="conclusion">
+      <video id="conclusion-video" autoplay muted loop playsinline>
+        <source src="Labour.mp4" type="video/mp4">
+      </video>
+      <div id="conclusion-overlay"></div>
+      <div id="conclusion-content">
+        <span class="section-num">06</span>
+        <h2 class="section-h2 font-serif reveal-target">Discussion<br>&amp; Conclusion</h2>
+        <p id="conclusion-text">
+          This research successfully revealed the core operational mechanisms underpinning the competitiveness of small
+          and medium-sized printing firms in Seoul's post-industrial market. We applied a novel <em>'small data'</em>
+          methodology using DIY sensors to map their social production networks.
+          <br><br>
+          Our core findings established a clear <em>core-periphery hierarchical structure</em> among the network nodes,
+          where different tiers are structurally and functionally complementary. Crucially, the delivery drivers
+          supporting this network are heterogeneous, developing <em>distinct strategies tailored to the hierarchical
+            tiers they serve</em>.
+          <br><br>
+          The overall system's resilience, efficiency, and adaptive capacity are maintained by this dynamic mutual
+          selection and matching mechanism between node attributes and driver strategies. This study provides a
+          <em>replicable methodological approach</em> for analyzing informal production networks and offers practical
+          guidance for urban renewal efforts to respect existing social structures.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer>
+    <div class="footer-top">
+      <!-- Left: Brand + Abstract -->
+      <div class="footer-brand">
+        <div class="footer-wordmark">Paper<br>Trails</div>
+        <p class="footer-abstract">
+          <strong>"Mapping the printing production networks through image recognition and GPS sensors"</strong> is a
+          study conducted in Seoul's largest printing district, Chungmuro. To map the confidential and informal
+          production networks among small-to-medium urban manufacturing firms, the project deployed a novel 'small data'
+          methodology. This involved equipping 10 makeshift paper delivery vehicles ("Sambali" drivers) with
+          custom-built GPS and GoPro sensor kits for two weeks.
+          <br><br>
+          The research utilized image processing and network analysis to map the network and analyze the role of each
+          printing firm and delivery driver. Key findings reveal a clear, three-tiered hierarchical pyramid structure
+          among the production nodes, based on their network centrality and activity diversity. This ecosystem is
+          maintained by a dynamic, self-adaptive system where delivery drivers adopt distinct operational strategies
+          that align with the hierarchical tiers, making them critical enablers of the economy of proximity and
+          just-in-time production. The study contributes a replicable, sensor-based methodology for gaining access to
+          sensitive collaborative network information within informal industrial clusters.
+        </p>
+      </div>
+
+      <!-- Right: Team + Publication -->
+      <div class="footer-right">
+        <div>
+          <p class="footer-section-label">Team</p>
+          <div class="footer-team-list">
+            <div class="footer-team-item">
+              <span class="footer-team-name">Nayoung Bang</span>
+              <span class="footer-team-role">Beta City Center — Sensor development, data collection</span>
+            </div>
+            <div class="footer-team-item">
+              <span class="footer-team-name">Heegon Choi</span>
+              <span class="footer-team-role">University of Seoul — Sensor development, data collection, geospatial data
+                analysis</span>
+            </div>
+            <div class="footer-team-item">
+              <span class="footer-team-name">Taxu Lee</span>
+              <span class="footer-team-role">University of Seoul — Sensor development & data collection</span>
+            </div>
+            <div class="footer-team-item">
+              <span class="footer-team-name">Sori Kang</span>
+              <span class="footer-team-role">University of Seoul — Sensor development & data collection</span>
+            </div>
+            <div class="footer-team-item">
+              <span class="footer-team-name">Nathan Wongkar</span>
+              <span class="footer-team-role">Yale-NUS College — Image processing pipeline development</span>
+            </div>
+            <div class="footer-team-item">
+              <span class="footer-team-name">Vibilan Jayanth</span>
+              <span class="footer-team-role">Yale-NUS College — Image processing pipeline development</span>
+            </div>
+            <div class="footer-team-item">
+              <span class="footer-team-name">Wee Chin Wei, Bryan</span>
+              <span class="footer-team-role">Yale-NUS College — Image processing pipeline development</span>
+            </div>
+            <div class="footer-team-item">
+              <span class="footer-team-name">Liyana Ivanova Doneva</span>
+              <span class="footer-team-role">Yale-NUS College — Geospatial data analysis</span>
+            </div>
+            <div class="footer-team-item">
+              <span class="footer-team-name">Chee Meng Chan</span>
+              <span class="footer-team-role">National University of Singapore — Image processing pipeline
+                development</span>
+            </div>
+            <div class="footer-team-item">
+              <span class="footer-team-name">Shobhit Goel</span>
+              <span class="footer-team-role">National University of Singapore — Image processing pipeline
+                development</span>
+            </div>
+            <div class="footer-team-item">
+              <span class="footer-team-name">Jingyi Zhang</span>
+              <span class="footer-team-role">National University of Singapore — Data analytics, visualization, web
+                development</span>
+            </div>
+            <div class="footer-team-item">
+              <span class="footer-team-name">Zeqi Zheng</span>
+              <span class="footer-team-role">National University of Singapore — Mapping, visualization</span>
+            </div>
+            <div class="footer-team-item footer-team-director">
+              <span class="footer-team-name">Chaewon Ahn</span>
+              <span class="footer-team-role">Director & Project Lead</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <p class="footer-section-label">Publication</p>
+          <p class="footer-publication">
+            J. Zhang, Z. Zheng, C. Ahn* (under review), <em>Paper trails: Mapping the printing production networks using
+              DIY sensors and image processing</em>
+          </p>
+        </div>
+
+        <div style="margin-top: 40px;">
+          <a href="https://nuscivicresilience.org" target="_blank" class="footer-cire-link" style="font-size: 11px; opacity: 0.8;">For more information visit NUS Civic Resilience Lab (CiRe) →</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // ── Lenis smooth scroll
+    const lenis = new Lenis({
+      duration: 1.1,
+      easing: t => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smooth: true,
+    });
+    lenis.on('scroll', ScrollTrigger.update);
+    gsap.ticker.add(time => lenis.raf(time * 1000));
+    gsap.ticker.lagSmoothing(0);
+
+    // ── Custom Cursor (Smooth Damped Follower + Hover States)
+    const dot = document.getElementById('cursor-dot');
+    const follower = document.getElementById('cursor-follower');
+
+    let mouseX = window.innerWidth / 2, mouseY = window.innerHeight / 2;
+    let follX = mouseX, follY = mouseY;
+
+    // Dot: instant, zero-lag
+    document.addEventListener('mousemove', e => {
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+      gsap.set(dot, { x: mouseX, y: mouseY });
+    });
+
+    // Follower: damped lerp at 15% each frame
+    gsap.ticker.add(() => {
+      follX += (mouseX - follX) * 0.15;
+      follY += (mouseY - follY) * 0.15;
+      gsap.set(follower, { x: follX, y: follY });
+    });
+
+    // Hide cursor when leaving window
+    document.addEventListener('mouseleave', () => {
+      gsap.to([dot, follower], { opacity: 0, duration: 0.3 });
+    });
+    document.addEventListener('mouseenter', () => {
+      gsap.to([dot, follower], { opacity: 1, duration: 0.3 });
+    });
+
+    // Hover expansion on .hover-target elements + all links & buttons
+    const hoverEls = document.querySelectorAll(
+      '.hover-target, a, button, .fig-img-wrap, .node-btn, .video-link'
+    );
+    hoverEls.forEach(el => {
+      el.addEventListener('mouseenter', () => {
+        dot.classList.add('is-hovering');
+        follower.classList.add('is-hovering');
+      });
+      el.addEventListener('mouseleave', () => {
+        dot.classList.remove('is-hovering');
+        follower.classList.remove('is-hovering');
+      });
+    });
+
+    // ── Scroll progress
+    window.addEventListener('scroll', () => {
+      const scrollY = window.scrollY;
+      const p = scrollY / (document.body.scrollHeight - window.innerHeight);
+      document.getElementById('progress-bar').style.width = (p * 100) + '%';
+      
+      // Navbar scroll effect
+      const nav = document.getElementById('navbar');
+      if (scrollY > 50) {
+        nav.classList.add('nav-scrolled');
+      } else {
+        nav.classList.remove('nav-scrolled');
+      }
+    });
+
+    // ── Reveal animation for .reveal-target
+    function initReveals() {
+      gsap.utils.toArray('.reveal-target').forEach(el => {
+        gsap.from(el, {
+          opacity: 0, y: 40,
+          duration: 0.9, ease: 'power3.out',
+          scrollTrigger: { trigger: el, start: 'top 88%', once: true }
+        });
+      });
+    }
+
+    // ── Loader + entrance
+    window.addEventListener('load', () => {
+      const tl = gsap.timeline({
+        onComplete: () => {
+          document.body.style.overflowY = 'auto';
+          initReveals();
+          initHorizontalScroll();
+          initBlobTransition();
+
+          // Set conclusion video speed
+          const conclusionVideo = document.getElementById('conclusion-video');
+          if (conclusionVideo) conclusionVideo.playbackRate = 3.0;
+
+          ScrollTrigger.refresh();
+        }
+      });
+
+      tl.to('#loader-line', { width: '100%', duration: 1.2, ease: 'power2.inOut' })
+        .to('#loader-title', { y: 0, opacity: 1, duration: 0.7, ease: 'power4.out' }, '-=0.8')
+        .to('#loader-sub', { y: 0, opacity: 1, duration: 0.5, ease: 'power3.out' }, '-=0.5')
+        .to('#loader', { opacity: 0, duration: 0.6, ease: 'power2.inOut', delay: 0.4 })
+        .set('#loader', { display: 'none' })
+        .to('#navbar', { y: 0, opacity: 1, duration: 0.7, ease: 'power3.out' }, '-=0.4')
+        .to('#hero-eyebrow', { opacity: 1, y: 0, duration: 0.5, ease: 'power2.out' }, '-=0.5')
+        .to('#hero-title span', { y: 0, stagger: 0.12, duration: 0.9, ease: 'power4.out' }, '-=0.4')
+        .to('#hero-subtitle', { opacity: 1, y: 0, duration: 0.7, ease: 'power3.out' }, '-=0.6')
+        .to('#hero-scroll', { opacity: 1, duration: 0.5 }, '-=0.3');
+    });
+
+    // ── Horizontal Scroll Section 02
+    function initHorizontalScroll() {
+      const horizontalTrack = document.getElementById('horizontal-track');
+      if (!horizontalTrack) return;
+      gsap.to(horizontalTrack, {
+        x: () => -(horizontalTrack.scrollWidth - window.innerWidth),
+        ease: "none",
+        scrollTrigger: {
+          trigger: "#horizontal-container",
+          start: "top top",
+          end: "bottom bottom",
+          scrub: 1,
+          invalidateOnRefresh: true
+        }
+      });
+    }
+
+
+
+    // ── Blob Mask Transition for Section 4
+    function initBlobTransition() {
+      gsap.to('#result2', {
+        clipPath: 'circle(150% at 50% 50%)',
+        ease: 'none',
+        scrollTrigger: {
+          trigger: '#result2',
+          start: 'top 95%', // Starts expanding early
+          end: 'top 20%',  // Fully expanded by the time it reaches middle
+          scrub: true
+        }
+      });
+    }
+
+    // ── Hero scroll line animation
+    gsap.to('#hero-scroll-line', { scaleX: 1.5, duration: 1, ease: 'power1.inOut', repeat: -1, yoyo: true, delay: 2 });
+
+    // ── Pre-loader scroll lock
+    document.body.style.overflowY = 'hidden';
+
+    // ── Iframe Scroll Isolation Bridge
+    window.addEventListener('message', e => {
+      if (e.data && e.data.type === 'scroll-parent') {
+        // Forward the scroll to Lenis
+        lenis.scrollTo(lenis.scroll + e.data.deltaY, {
+          immediate: true
+        });
+      }
+    });
+
+    // Add lenis-prevent to iframe containers to stop event bubbling interference
+    document.querySelectorAll('.iframe-container, .drivers-iframe-wrap, .trips-iframe-wrap').forEach(el => {
+      el.setAttribute('data-lenis-prevent', 'true');
+    });
+
+    // ── Image Lightbox
+    const lightbox = document.getElementById('lightbox-overlay');
+    const lightboxImg = document.getElementById('lightbox-img');
+
+    function openLightbox(src) {
+      lightboxImg.src = src;
+      lightbox.classList.add('is-active');
+      lenis.stop();
+      gsap.fromTo(lightboxImg,
+        { scale: 0.9, opacity: 0 },
+        { scale: 1, opacity: 1, duration: 0.6, ease: 'power4.out' }
+      );
+    }
+
+    function closeLightbox() {
+      gsap.to(lightbox, {
+        opacity: 0,
+        duration: 0.3,
+        onComplete: () => {
+          lightbox.classList.remove('is-active');
+          lightbox.style.opacity = 1;
+          lenis.start();
+        }
+      });
+    }
+
+    document.querySelectorAll('main img').forEach(img => {
+      img.style.cursor = 'zoom-in';
+      img.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openLightbox(img.src);
+      });
+    });
+
+    lightbox.addEventListener('click', closeLightbox);
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && lightbox.classList.contains('is-active')) closeLightbox();
+    });
+  </script>
+</body>
+
+</html>

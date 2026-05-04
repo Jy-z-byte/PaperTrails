@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sub-classification Analysis | Paper Trails</title>
+    <meta name="description"
+        content="Node sub-classification proportional analysis for the Chungmuro printing cluster study.">
+
+    <!-- Fonts (match index.html) -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,700;0,800;1,700&display=swap"
+        rel="stylesheet">
+
+    <!-- Plotly -->
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+
+    <style>
+        /* ── Reset & Base ── */
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        ::-webkit-scrollbar {
+            display: none;
+        }
+
+        html {
+            scrollbar-width: none;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #faf9f7;
+            color: #1a1a1a;
+            overflow-x: hidden;
+            -ms-overflow-style: none;
+            min-height: 100vh;
+        }
+
+        /* ── Paper Texture (mirrors index.html body::after) ── */
+        body::after {
+            content: '';
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 9990;
+            opacity: 0.22;
+            mix-blend-mode: multiply;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E");
+            background-size: 300px 300px;
+        }
+
+        /* ── Scroll progress bar (mirrors index.html) ── */
+        #progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 2px;
+            background: #c8a96e;
+            z-index: 200;
+            width: 0%;
+            transition: width 0.05s linear;
+        }
+
+        /* ── Page Header ── */
+        .page-header {
+            padding: 72px 56px 48px;
+            border-bottom: 1px solid #ede9e3;
+            background: #faf9f7;
+        }
+
+        .page-eyebrow {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.3em;
+            text-transform: uppercase;
+            color: #c8a96e;
+            margin-bottom: 16px;
+        }
+
+        .page-title {
+            font-family: 'Playfair Display', serif;
+            font-size: clamp(28px, 4vw, 52px);
+            font-weight: 700;
+            color: #1a1a1a;
+            line-height: 1.1;
+            margin-bottom: 16px;
+        }
+
+        .page-subtitle {
+            font-size: 14px;
+            color: #6a6a6a;
+            line-height: 1.75;
+            max-width: 600px;
+        }
+
+        /* ── Controls Panel ── */
+        .controls {
+            margin: 32px 56px;
+            padding: 28px 32px;
+            background: #fff;
+            border: 1px solid #ede9e3;
+            border-radius: 14px;
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.04);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 32px;
+            align-items: flex-end;
+        }
+
+        .control-group {
+            flex: 1;
+            min-width: 220px;
+        }
+
+        .control-group label {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            color: #9a8c7a;
+            margin-bottom: 10px;
+        }
+
+        .control-group select {
+            width: 100%;
+            padding: 12px 16px;
+            border-radius: 8px;
+            border: 1px solid #ede9e3;
+            background: #faf9f7;
+            font-family: 'Inter', sans-serif;
+            font-size: 14px;
+            font-weight: 500;
+            color: #1a1a1a;
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%239a8c7a' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            cursor: pointer;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .control-group select:focus {
+            outline: none;
+            border-color: #c8a96e;
+            box-shadow: 0 0 0 3px rgba(200, 169, 110, 0.15);
+        }
+
+        /* ── Main Layout ── */
+        .main-container {
+            display: flex;
+            flex-direction: row;
+            gap: 24px;
+            padding: 0 56px 64px;
+        }
+
+        /* ── Chart Area ── */
+        #chart-area {
+            flex-grow: 1;
+            min-width: 0;
+        }
+
+        #chart-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+            padding-top: 8px;
+        }
+
+        .chart-wrapper {
+            background: #fff;
+            border: 1px solid #ede9e3;
+            border-radius: 14px;
+            padding: 16px 16px 8px;
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.04);
+            transition: box-shadow 0.3s, transform 0.3s;
+        }
+
+        .chart-wrapper:hover {
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.08);
+            transform: translateY(-3px);
+        }
+
+        .chart-title {
+            text-align: center;
+            font-family: 'Playfair Display', serif;
+            font-weight: 700;
+            font-size: 16px;
+            color: #1a1a1a;
+            margin-bottom: 4px;
+            letter-spacing: 0.01em;
+        }
+
+        /* ── Legend Sidebar ── */
+        #legend-area {
+            flex-shrink: 0;
+            width: 260px;
+            height: fit-content;
+            position: sticky;
+            top: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .legend-card {
+            background: #fff;
+            border: 1px solid #ede9e3;
+            border-radius: 14px;
+            padding: 24px;
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.04);
+        }
+
+        /* ── Mini Map ── */
+        .mini-map-wrapper {
+            background: #fff;
+            border: 1px solid #ede9e3;
+            border-radius: 14px;
+            padding: 16px;
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.04);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .mini-map-title {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            color: #9a8c7a;
+            text-align: center;
+        }
+
+        #mini-map {
+            width: 100%;
+            height: 240px;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid #f0f0f0;
+        }
+
+        /* Map Legend */
+        #map-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+            max-height: 80px;
+            overflow-y: auto;
+            padding-top: 4px;
+            border-top: 1px solid #f0f0f0;
+            padding-top: 12px;
+        }
+
+        .map-legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 10px;
+            color: #6a6a6a;
+            background: #fafaf8;
+            padding: 4px 8px;
+            border-radius: 20px;
+            border: 1px solid #eee;
+        }
+
+        .map-legend-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .legend-eyebrow {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.25em;
+            text-transform: uppercase;
+            color: #c8a96e;
+            margin-bottom: 16px;
+        }
+
+        .legend-card h3 {
+            font-family: 'Playfair Display', serif;
+            font-size: 17px;
+            font-weight: 700;
+            color: #1a1a1a;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #ede9e3;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+            font-size: 13px;
+            color: #4a4a4a;
+            line-height: 1.4;
+        }
+
+        .legend-color-box {
+            width: 14px;
+            height: 14px;
+            border-radius: 4px;
+            flex-shrink: 0;
+            border: 1px solid rgba(0, 0, 0, 0.08);
+        }
+
+        /* ── Separator ── */
+        .separator {
+            width: 40px;
+            height: 2px;
+            background: #c8a96e;
+            margin: 16px 0;
+        }
+
+        /* ── Responsive ── */
+        @media (max-width: 768px) {
+            /* Tighten header */
+            .page-header {
+                padding: 48px 20px 28px;
+            }
+            .page-title {
+                font-size: clamp(22px, 7vw, 36px);
+                margin-bottom: 10px;
+            }
+            .page-subtitle {
+                font-size: 12px;
+                line-height: 1.6;
+                max-width: 100%;
+            }
+            .page-eyebrow { font-size: 10px; }
+
+            /* Controls panel */
+            .controls {
+                margin: 16px 20px;
+                padding: 16px 20px;
+                gap: 16px;
+            }
+            .control-group label { font-size: 10px; }
+            .control-group select { font-size: 13px; padding: 10px 12px; }
+
+            /* Main layout: sidebar on TOP, then charts below */
+            .main-container {
+                flex-direction: column;
+                padding: 0 20px 40px;
+                gap: 16px;
+            }
+
+            /* Legend sidebar becomes a horizontal row of compact cards */
+            #legend-area {
+                width: 100%;
+                position: static;
+                flex-direction: row;
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+
+            /* Mini map: compact horizontal */
+            .mini-map-wrapper {
+                flex: 1;
+                min-width: calc(50% - 6px);
+                padding: 12px;
+                gap: 8px;
+            }
+            .mini-map-title { font-size: 9px; }
+            #mini-map { height: 140px; }
+            #map-legend { max-height: 60px; }
+            .map-legend-item { font-size: 9px; padding: 3px 6px; }
+
+            /* Sub-classification legend card: compact */
+            .legend-card {
+                flex: 1;
+                min-width: calc(50% - 6px);
+                padding: 12px;
+            }
+            .legend-card h3 {
+                font-size: 13px;
+                margin-bottom: 10px;
+                padding-bottom: 8px;
+            }
+            .legend-eyebrow { font-size: 9px; margin-bottom: 8px; }
+            .legend-item { font-size: 11px; margin-bottom: 6px; gap: 6px; }
+            .legend-color-box { width: 10px; height: 10px; }
+
+            /* Charts: 2 per row on mobile */
+            #chart-grid {
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+            }
+            .chart-wrapper {
+                padding: 10px 8px 4px;
+            }
+            .chart-title {
+                font-size: 11px;
+                margin-bottom: 2px;
+            }
+        }
+
+        /* Very small: single column charts */
+        @media (max-width: 420px) {
+            #legend-area { flex-direction: column; }
+            .mini-map-wrapper,
+            .legend-card { min-width: 100%; }
+            #chart-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Scroll Progress Bar -->
+    <div id="progress-bar"></div>
+
+    <!-- Page Header -->
+    <header class="page-header">
+        <p class="page-eyebrow">Analysis · Chungmuro Printing Cluster</p>
+        <h1 class="page-title">Node Sub-classification<br>Proportional Analysis</h1>
+        <p class="page-subtitle">Explore the composition of sub-classification types across different grouping criteria
+            derived from the printing network study.</p>
+        <div class="separator"></div>
+    </header>
+
+    <!-- Controls -->
+    <div class="controls">
+        <div class="control-group">
+            <label for="grouping-column-select">Classification Criterion</label>
+            <select id="grouping-column-select"></select>
+        </div>
+    </div>
+
+    <!-- Main content area -->
+    <div class="main-container">
+        <div id="chart-area">
+            <div id="chart-grid"></div>
+        </div>
+        <div id="legend-area">
+            <div class="mini-map-wrapper">
+                <p class="mini-map-title">Node Distribution</p>
+                <div id="mini-map"></div>
+                <div id="map-legend"></div>
+            </div>
+            <div class="legend-card">
+                <p class="legend-eyebrow">Key</p>
+                <h3>Sub-classification</h3>
+                <div id="legend-items-container"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="data_for_html.js"></script>
+    <script>
+        /* ── Scroll progress bar ── */
+        window.addEventListener('scroll', () => {
+            const scrollTop = window.scrollY;
+            const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+            const progress = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+            document.getElementById('progress-bar').style.width = progress + '%';
+        });
+
+        /* ── Chart logic ── */
+        let colorMap = {};
+        const plotlyColors = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf'];
+
+        // Human-readable labels for each column key
+        const columnLabels = {
+            'kmeans_cluster_1': 'Geographical Cluster',
+            'final_entropy_type_1': 'Activity Diversity Types',
+            'final_centrality_cluster_1': 'Centrality Cluster',
+            'pyratier': 'Pyramid Tier'
+        };
+
+        const groupingColumns = Object.keys(columnLabels);
+        const groupingSelect = document.getElementById('grouping-column-select');
+        const chartGrid = document.getElementById('chart-grid');
+        const legendContainer = document.getElementById('legend-items-container');
+
+        let nodeData = [];
+
+        async function initialize() {
+            // Fetch nodes.json for the mini-map
+            try {
+                const response = await fetch('nodes.json');
+                nodeData = await response.json();
+            } catch (err) {
+                console.error("Failed to load nodes.json:", err);
+            }
+
+            // Build colour map from all sub-classification values
+            const allSubClasses = [...new Set(embeddedData.map(item => item['Sub-classification']))].sort();
+            allSubClasses.forEach((subClass, i) => {
+                colorMap[subClass] = plotlyColors[i % plotlyColors.length];
+            });
+
+            generateLegend();
+
+            // Populate grouping dropdown with human-readable labels
+            groupingColumns.forEach(col => {
+                const option = document.createElement('option');
+                option.value = col;
+                option.textContent = columnLabels[col];
+                groupingSelect.appendChild(option);
+            });
+
+            groupingSelect.addEventListener('change', () => {
+                drawCharts();
+                updateMiniMap();
+            });
+
+            drawCharts();
+            updateMiniMap();
+        }
+
+        function generateLegend() {
+            legendContainer.innerHTML = '';
+            for (const subClass in colorMap) {
+                const color = colorMap[subClass];
+                const item = document.createElement('div');
+                item.className = 'legend-item';
+
+                const colorBox = document.createElement('div');
+                colorBox.className = 'legend-color-box';
+                colorBox.style.backgroundColor = color;
+
+                const text = document.createElement('span');
+                text.textContent = subClass;
+
+                item.appendChild(colorBox);
+                item.appendChild(text);
+                legendContainer.appendChild(item);
+            }
+        }
+
+        function drawCharts() {
+            const selectedColumn = groupingSelect.value;
+            chartGrid.innerHTML = '';
+
+            const uniqueGroups = [...new Set(embeddedData.map(item => item[selectedColumn]))].sort((a, b) => a - b);
+            uniqueGroups.forEach(groupValue => {
+                const filteredData = embeddedData.filter(row => row[selectedColumn] === groupValue);
+                if (filteredData.length === 0) return;
+
+                const chartWrapper = document.createElement('div');
+                chartWrapper.className = 'chart-wrapper';
+
+                const chartTitle = document.createElement('div');
+                chartTitle.className = 'chart-title';
+                chartTitle.innerText = `${columnLabels[selectedColumn]} ${groupValue}`;
+
+                const chartDiv = document.createElement('div');
+                chartWrapper.appendChild(chartTitle);
+                chartWrapper.appendChild(chartDiv);
+                chartGrid.appendChild(chartWrapper);
+                const chartH = window.innerWidth < 768 ? 200 : 300;
+                plotSinglePieChart(chartDiv, filteredData, '', null, chartH);
+            });
+        }
+
+        function plotSinglePieChart(targetDiv, data, title = '', width = null, height = null) {
+            const aggregation = {};
+            data.forEach(row => {
+                if (!aggregation[row['Sub-classification']]) aggregation[row['Sub-classification']] = 0;
+                aggregation[row['Sub-classification']] += row['weighted_visit_count'];
+            });
+
+            const labels = Object.keys(aggregation);
+            const values = Object.values(aggregation);
+            const chartColors = labels.map(label => colorMap[label]);
+
+            const totalValue = values.reduce((sum, current) => sum + current, 0);
+            const customText = values.map(value => {
+                if (totalValue === 0) return '';
+                const percentage = (value / totalValue) * 100;
+                return percentage >= 10 ? `${percentage.toFixed(1)}%` : '';
+            });
+
+            const plotData = [{
+                labels,
+                values,
+                type: 'pie',
+                hole: 0.3,
+                text: customText,
+                textinfo: 'text',
+                sort: false,
+                marker: {
+                    colors: chartColors,
+                    line: { color: '#fff', width: 1.5 }
+                }
+            }];
+
+            const layout = {
+                title: {
+                    text: title,
+                    font: { family: "'Playfair Display', serif", size: 15, color: '#1a1a1a' }
+                },
+                width,
+                height,
+                margin: { l: 24, r: 24, t: title ? 56 : 24, b: 24 },
+                uniformtext_minsize: 11,
+                uniformtext_mode: 'hide',
+                showlegend: false,
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                font: { family: "'Inter', sans-serif", color: '#4a4a4a' }
+            };
+
+            if (!width) layout.autosize = true;
+            Plotly.newPlot(targetDiv, plotData, layout, { responsive: true, displayModeBar: false });
+        }
+
+        function updateMiniMap() {
+            if (!nodeData || nodeData.length === 0) return;
+
+            const selectedColumn = groupingSelect.value;
+            const nodeColMap = {
+                'kmeans_cluster_1': 'kmeans_cluster',
+                'final_entropy_type_1': 'final_entropy_type',
+                'final_centrality_cluster_1': 'final_centrality_cluster',
+                'pyratier': 'final tier'
+            };
+            const nodeCol = nodeColMap[selectedColumn];
+
+            // Create a mapping from node features to Sub-classification (Industry)
+            const industryMap = {};
+            embeddedData.forEach(d => {
+                const key = `${d.kmeans_cluster_1}_${d.final_entropy_type_1}_${d.final_centrality_cluster_1}_${d.pyratier}`;
+                if (!industryMap[key]) industryMap[key] = new Set();
+                industryMap[key].add(d['Sub-classification']);
+            });
+
+            const categories = nodeData.map(d => d[nodeCol]);
+            const uniqueCats = [...new Set(categories)].sort((a, b) => (typeof a === 'number' && typeof b === 'number') ? a - b : String(a).localeCompare(String(b)));
+
+            const mapLegend = document.getElementById('map-legend');
+            mapLegend.innerHTML = '';
+
+            const mapTraces = uniqueCats.map((cat, i) => {
+                const color = plotlyColors[i % plotlyColors.length];
+                const mask = categories.map(c => c === cat);
+                const filteredNodes = nodeData.filter((_, idx) => mask[idx]);
+
+                // Add to custom legend
+                const legItem = document.createElement('div');
+                legItem.className = 'map-legend-item';
+                legItem.innerHTML = `<div class="map-legend-dot" style="background:${color}"></div><span>${cat}</span>`;
+                mapLegend.appendChild(legItem);
+
+                return {
+                    lon: filteredNodes.map(d => d.coordinates[0]),
+                    lat: filteredNodes.map(d => d.coordinates[1]),
+                    mode: 'markers',
+                    name: `${columnLabels[selectedColumn]} ${cat}`,
+                    text: filteredNodes.map(d => {
+                        const key = `${d.kmeans_cluster}_${d.final_entropy_type}_${d.final_centrality_cluster}_${d['final tier']}`;
+                        const industriesArray = Array.from(industryMap[key] || ["Unknown Industry"]);
+
+                        // Intelligent wrapping for long industry lists
+                        let industryText = "";
+                        let currentLineLen = 0;
+                        industriesArray.forEach((ind, idx) => {
+                            industryText += ind;
+                            currentLineLen += ind.length;
+                            if (idx < industriesArray.length - 1) {
+                                industryText += ", ";
+                                if (currentLineLen > 30) {
+                                    industryText += "<br>";
+                                    currentLineLen = 0;
+                                }
+                            }
+                        });
+
+                        return `ID: ${d.id}<br>${columnLabels[selectedColumn]}: ${cat}<br><b>Industry:</b><br>${industryText}`;
+                    }),
+                    hoverinfo: 'text',
+                    marker: {
+                        size: 4,
+                        color: color,
+                        opacity: 0.9
+                    },
+                    type: 'scattermapbox'
+                };
+            });
+
+            // Calculate center
+            const allLons = nodeData.map(d => d.coordinates[0]);
+            const allLats = nodeData.map(d => d.coordinates[1]);
+            const centerLon = (Math.max(...allLons) + Math.min(...allLons)) / 2;
+            const centerLat = (Math.max(...allLats) + Math.min(...allLats)) / 2;
+
+            const layout = {
+                mapbox: {
+                    style: {
+                        version: 8,
+                        sources: {
+                            'carto-light': {
+                                type: 'raster',
+                                tiles: [
+                                    'https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
+                                    'https://b.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
+                                    'https://c.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png'
+                                ],
+                                tileSize: 256
+                            }
+                        },
+                        layers: [{
+                            id: 'carto-light-layer',
+                            type: 'raster',
+                            source: 'carto-light',
+                            minzoom: 0,
+                            maxzoom: 22,
+                            paint: { 'raster-opacity': 0.5 }
+                        }]
+                    },
+                    center: { lon: centerLon, lat: centerLat },
+                    zoom: 13.3
+                },
+                margin: { l: 0, r: 0, t: 0, b: 0 },
+                showlegend: false,
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                hovermode: 'closest',
+                hoverlabel: {
+                    align: 'left',
+                    bgcolor: 'rgba(255, 255, 255, 0.9)',
+                    font: { family: "'Inter', sans-serif", size: 6, color: '#1a1a1a' },
+                    bordercolor: '#c8a96e'
+                }
+            };
+
+            Plotly.newPlot('mini-map', mapTraces, layout, { responsive: true, displayModeBar: false });
+        }
+
+        initialize();
+    </script>
+</body>
+
+</html>

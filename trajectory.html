@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Chungmuro Network - Continuous Flow</title>
+  <script src="https://unpkg.com/deck.gl@latest/dist.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background: #e0e0e0;
+      overflow: hidden;
+    }
+
+    /* 配合灰色地图的底色 */
+    #map-container {
+      width: 100vw;
+      height: 100vh;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="map-container"></div>
+
+  <script>
+    const { DeckGL, TripsLayer, TileLayer, BitmapLayer } = deck;
+
+    // 1. 灰色底图并显示建筑 (使用 Carto 的 Positron 风格，高级的浅灰色调)
+    const basemap = new TileLayer({
+      data: 'https://c.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
+      minZoom: 0, maxZoom: 19, tileSize: 256,
+      renderSubLayers: props => {
+        const { bbox: { west, south, east, north } } = props.tile;
+        return new BitmapLayer(props, {
+          data: null, image: props.data, bounds: [west, south, east, north],
+          opacity: 0.85 // 微微压暗一点，让带有色彩的轨迹更出挑
+        });
+      }
+    });
+
+    // 2. 初始化容器，正上方的 2D 俯视视角
+    const deckgl = new DeckGL({
+      container: 'map-container',
+      initialViewState: {
+        longitude: 126.997,
+        latitude: 37.562,
+        zoom: 15.3,
+        pitch: 0,     // 不倾斜
+        bearing: 0
+      },
+      controller: true,
+      layers: [basemap]
+    });
+
+    // 3. 适用在灰色背景上的高饱和度深色调色板
+    const palette = [
+      [200, 169, 110], // Primary Gold (#c8a96e)
+      [220, 200, 160], // Pale Gold
+      [180, 150, 90],  // Muted Bronze
+      [210, 180, 120], // Warm Brass
+      [250, 249, 247]  // Warm White Glow
+    ];
+
+    function getColor(driverStr) {
+      let hash = 0;
+      let str = String(driverStr);
+      for (let i = 0; i < str.length; i++) {
+        hash = str.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      return palette[Math.abs(hash) % palette.length];
+    }
+
+    // 4. 读取数据并重塑平滑、无缝、错落的时间流
+    fetch('trips_animated_v2.json')
+      .then(response => response.json())
+      .then(data => {
+
+        const LOOP_LENGTH = 1800;  // 整个动画循环的总长度 (数值越大，整体看起来越稀疏)
+        const TRIP_DURATION = 300; // 每条轨迹从头跑到尾花费的时间 (数值越大，跑得越慢)
+
+        const seamlessData = [];
+
+        data.forEach(d => {
+          // 丢弃过短的无用点
+          if (!d.path || d.path.length < 2) return;
+
+          // 为每条轨迹生成一个随机的起点时间，让它们错落出现
+          const randomOffset = Math.random() * LOOP_LENGTH;
+
+          // 彻底抛弃原来的真实时间，根据路径节点数量均匀分配时间，实现极其平滑的移动
+          const numPoints = d.path.length;
+          const smoothTimestamps = d.path.map((_, index) => {
+            return randomOffset + (index / (numPoints - 1)) * TRIP_DURATION;
+          });
+
+          // 【无缝循环魔法】：为了防止 currentTime 重置到 0 时轨迹突然消失，
+          // 我们将同一条轨迹在时间轴上复制出前世、今生、未来三个分身。
+          const clonePast = smoothTimestamps.map(t => t - LOOP_LENGTH);
+          const cloneFuture = smoothTimestamps.map(t => t + LOOP_LENGTH);
+
+          const baseTrip = { path: d.path, driver: d.driver };
+
+          seamlessData.push({ ...baseTrip, timestamps: clonePast });
+          seamlessData.push({ ...baseTrip, timestamps: smoothTimestamps });
+          seamlessData.push({ ...baseTrip, timestamps: cloneFuture });
+        });
+
+        let currentTime = 0;
+
+        function animate() {
+          currentTime += 2.0; // 动画全局流逝速度
+          if (currentTime > LOOP_LENGTH) currentTime = 0; // 循环
+
+          const tripsLayer = new TripsLayer({
+            id: 'trips-layer',
+            data: seamlessData,
+            getPath: d => d.path,
+            getTimestamps: d => d.timestamps,
+            getColor: d => getColor(d.driver),
+            opacity: 0.85,
+            widthMinPixels: 3,     // 成熟的图表线条通常偏细而精致
+            rounded: true,
+            trailLength: 450,      // 大幅拉长尾迹，形成流体感
+            currentTime: currentTime,
+            parameters: { depthTest: false, blend: true }
+          });
+
+          deckgl.setProps({ layers: [basemap, tripsLayer] });
+          requestAnimationFrame(animate);
+        }
+
+        animate();
+      })
+      .catch(err => console.error("加载失败:", err));
+  </script>
+</body>
+
+</html>
