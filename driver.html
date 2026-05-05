@@ -3,6 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Chungmuro Driver Stories</title>
   <script src="https://unpkg.com/deck.gl@latest/dist.min.js"></script>
   <style>
@@ -350,9 +351,8 @@
         box-shadow: 0 -6px 32px rgba(0,0,0,0.12);
         border: none;
         border-top: 0.5px solid rgba(200,169,110,0.3);
-        /* map gets ~64% of screen */
-        max-height: 36vh;
-        overflow: hidden;
+        max-height: 75vh;
+        overflow-y: auto;
         display: flex;
         flex-direction: column;
       }
@@ -380,10 +380,7 @@
         font-size: 10px;
         line-height: 1.45;
         margin-bottom: 10px;
-        /* Let it grow but cap so buttons stay visible */
-        overflow-y: auto;
-        flex-shrink: 1;
-        min-height: 0;
+        flex-shrink: 0;
       }
       .card-divider { margin-bottom: 8px; }
 
@@ -428,8 +425,47 @@
       #title-main { font-size: 10px; }
       #title-sub  { font-size: 9px; }
 
-      /* ── Day legend: hidden on mobile (too cluttered) ── */
-      #day-legend { display: none; }
+      /* ── Day legend on mobile: reposition top-right, 2-col ── */
+      #day-legend {
+        position: fixed !important;
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 2px 6px !important;
+        top: 60px !important;
+        right: 12px !important;
+        bottom: auto !important;
+        left: auto !important;
+        width: 155px !important;
+        min-width: 0 !important;
+        padding: 8px 10px !important;
+        z-index: 50 !important;
+        background: rgba(255,255,255,0.92) !important;
+        backdrop-filter: blur(12px) !important;
+        -webkit-backdrop-filter: blur(12px) !important;
+        border-radius: 10px !important;
+        border: 0.5px solid rgba(200,169,110,0.2) !important;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.1) !important;
+      }
+      #day-legend .legend-group-title,
+      #day-legend .legend-divider {
+        grid-column: 1 / -1;
+      }
+      #day-legend .legend-group-title {
+        font-size: 8px;
+        margin-bottom: 2px;
+        letter-spacing: 0.1em;
+      }
+      #day-entries {
+        display: contents;
+      }
+      #day-legend .legend-item {
+        font-size: 8px;
+        margin-bottom: 0;
+        gap: 4px;
+      }
+      .tier-dot { width: 6px; height: 6px; }
+      .legend-swatch { width: 10px; height: 3px; }
+      .legend-divider { margin: 4px 0; }
 
       /* ── Complete badge & scroll hint ── */
       #complete-badge {
@@ -439,7 +475,6 @@
         padding: 3px 10px;
       }
       #scroll-hint {
-        /* push above the bottom card */
         bottom: 50vh;
         font-size: 8px;
       }
@@ -505,9 +540,35 @@
   <div id="complete-badge">all routes mapped</div>
 
   <script>
-    const { DeckGL, TripsLayer, PathLayer, TileLayer, BitmapLayer, ScatterplotLayer } = deck;
+    /* ── Force mobile legend position via inline style (bypasses iframe CSS quirks) ── */
+    (function applyMobileLegend() {
+      if (window.innerWidth > 768) return;
+      const el = document.getElementById('day-legend');
+      if (!el) return;
+      Object.assign(el.style, {
+        position: 'fixed',
+        display: 'grid',
+        gridTemplateColumns: '1fr 1fr',
+        gap: '2px 6px',
+        top: '60px',
+        right: '12px',
+        bottom: 'auto',
+        left: 'auto',
+        width: '155px',
+        minWidth: '0',
+        padding: '8px 10px',
+        zIndex: '50',
+        background: 'rgba(255,255,255,0.92)',
+        backdropFilter: 'blur(12px)',
+        webkitBackdropFilter: 'blur(12px)',
+        borderRadius: '10px',
+        border: '0.5px solid rgba(200,169,110,0.2)',
+        boxShadow: '0 4px 16px rgba(0,0,0,0.1)'
+      });
+    })();
 
     /* ── edit strategies here: key = driver id ── */
+    const {DeckGL, TileLayer, BitmapLayer, TripsLayer, PathLayer, ScatterplotLayer} = deck;
 
 
     const DRIVER_STRATEGIES = {

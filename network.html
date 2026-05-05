@@ -3,6 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Chungmuro Network</title>
   <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
@@ -229,7 +230,7 @@
         bottom: 0 !important;
         left: 0 !important;
         width: 100% !important;
-        max-height: 32vh;
+        max-height: 75vh;
         overflow-y: auto;
         border-radius: 16px 16px 0 0;
         padding: 10px 18px 20px;
@@ -278,30 +279,54 @@
       /* The scroll track still exists (drives the animation) but is invisible */
       #scroll-track { pointer-events: none; }
 
-      /* Legends: compact, moved up above story box */
+      /* Legends: top side by side, 2-column, no scale transform */
       #legend {
-        bottom: 34vh;
-        right: 10px;
-        transform: scale(0.78);
-        transform-origin: bottom right;
+        top: 10px !important;
+        bottom: auto !important;
+        left: 10px !important;
+        right: auto !important;
+        transform: none !important;
         padding: 8px 10px;
+        min-width: 0;
+        width: calc(50vw - 15px) !important;
       }
       #legend .leg-title { font-size: 9px; margin-bottom: 5px; }
       #legend .spec-bar { height: 7px; margin-bottom: 4px; }
       #legend .spec-labels { font-size: 8px; }
-      .cat-leg-item { font-size: 9px; margin-bottom: 3px; }
+      
+      #node-legend-content {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2px 6px;
+      }
+      #node-legend-content .leg-title,
+      #node-legend-content .spec-bar,
+      #node-legend-content .spec-labels {
+        grid-column: 1 / -1;
+      }
+      .cat-leg-item { font-size: 9px; margin-bottom: 2px; }
       .cat-leg-color { width: 8px; height: 8px; }
 
       #dlegend {
-        bottom: 34vh;
-        left: 10px;
-        transform: scale(0.78);
-        transform-origin: bottom left;
+        top: 10px !important;
+        bottom: auto !important;
+        right: 10px !important;
+        left: auto !important;
+        transform: none !important;
         padding: 8px 10px;
+        min-width: 0;
+        width: calc(50vw - 15px) !important;
+        z-index: 30;
       }
       #dlegend .leg-title { font-size: 9px; margin-bottom: 5px; }
-      .dleg-row { font-size: 10px; margin-bottom: 3px; }
-      .dleg-line { width: 16px; }
+      
+      #dlegend-rows {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2px 6px;
+      }
+      .dleg-row { font-size: 9px; margin-bottom: 2px; }
+      .dleg-line { width: 14px; }
     }
   </style>
 </head>
@@ -726,6 +751,51 @@
 
       arcs.forEach(a => arcColorForDriver(a.driver));
       buildDriverLegend();
+
+      /* ── Force mobile legend positions via inline style ── */
+      if (window.innerWidth <= 768) {
+        const legendStyle = {
+          position: 'fixed',
+          top: '10px',
+          left: '10px',
+          bottom: 'auto',
+          right: 'auto',
+          width: 'calc(50vw - 15px)',
+          minWidth: '0',
+          padding: '8px 10px',
+          zIndex: '30',
+          background: 'rgba(255,255,255,0.92)',
+          backdropFilter: 'blur(12px)',
+          borderRadius: '10px',
+          border: '0.5px solid rgba(255,255,255,0.6)',
+          boxShadow: '0 3px 16px rgba(0,0,0,0.08)'
+        };
+        const dlegendStyle = {
+          position: 'fixed',
+          top: '10px',
+          bottom: 'auto',
+          right: '10px',
+          left: 'auto',
+          width: 'calc(50vw - 15px)',
+          minWidth: '0',
+          padding: '8px 10px',
+          zIndex: '30',
+          background: 'rgba(255,255,255,0.92)',
+          backdropFilter: 'blur(12px)',
+          borderRadius: '10px',
+          border: '0.5px solid rgba(255,255,255,0.6)',
+          boxShadow: '0 3px 16px rgba(0,0,0,0.08)'
+        };
+        Object.assign(document.getElementById('legend').style, legendStyle);
+        Object.assign(document.getElementById('dlegend').style, dlegendStyle);
+
+        /* Make inner items 2-column grid */
+        document.getElementById('node-legend-content').style.cssText =
+          'display:grid;grid-template-columns:1fr 1fr;gap:2px 6px;';
+        document.getElementById('dlegend-rows').style.cssText =
+          'display:grid;grid-template-columns:1fr 1fr;gap:2px 6px;';
+      }
+
       dataReady = true;
       animLoop();
     });

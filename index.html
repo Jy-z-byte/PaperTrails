@@ -1537,7 +1537,7 @@
       </div>
 
       <div class="iframe-container">
-        <iframe src="network.html" title="Network visualisation" allowfullscreen></iframe>
+        <iframe src="network.html?v=3" title="Network visualisation" allowfullscreen></iframe>
       </div>
     </section>
 
@@ -1611,7 +1611,7 @@
       </div>
 
       <div class="drivers-iframe-wrap">
-        <iframe src="driver.html" title="Driver route animation" allowfullscreen></iframe>
+        <iframe src="driver.html?v=3" title="Driver route animation" allowfullscreen></iframe>
       </div>
 
       <!-- Demographic Analysis & Figure 10 (Side-by-Side) -->
@@ -2018,6 +2018,15 @@
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && lightbox.classList.contains('is-active')) closeLightbox();
     });
+    /* ── Force Iframe Cache Busting ── */
+    document.querySelectorAll('iframe').forEach(iframe => {
+      let src = iframe.getAttribute('src');
+      if (src) {
+        src = src.split('?')[0] + '?t=' + new Date().getTime();
+        iframe.setAttribute('src', src);
+      }
+    });
+
   </script>
 </body>
 
