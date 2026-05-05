@@ -1205,10 +1205,10 @@
         margin-bottom: 16px;
       }
       #hero-content {
-        padding: 40px 20px;
+        padding: 40px 20px 100px;
       }
-      #hero-subtitle { font-size: 13px; }
-      #hero-scroll { right: 20px; }
+      #hero-subtitle { font-size: 13px; max-width: 90%; }
+      #hero-scroll { right: 20px; bottom: 30px; }
 
       /* ── 4. Section 2: Research Background (horizontal scroll → vertical stack) ──
          The horizontal track stays horizontal inside its sticky container,
@@ -1905,6 +1905,42 @@
           invalidateOnRefresh: true
         }
       });
+    }
+
+    // ── Horizontal swipe to vertical scroll conversion for Section 02
+    const bgSection = document.getElementById('background');
+    if (bgSection) {
+      // For trackpad / mouse wheel
+      bgSection.addEventListener('wheel', (e) => {
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && e.deltaX !== 0) {
+          e.preventDefault();
+          lenis.scrollTo(lenis.scroll + e.deltaX, { immediate: true });
+        }
+      }, { passive: false });
+
+      // For touch devices (mobile horizontal swipe)
+      let touchStartX = 0;
+      let touchStartY = 0;
+      bgSection.addEventListener('touchstart', (e) => {
+        touchStartX = e.changedTouches[0].screenX;
+        touchStartY = e.changedTouches[0].screenY;
+      }, { passive: true });
+
+      bgSection.addEventListener('touchmove', (e) => {
+        let touchX = e.changedTouches[0].screenX;
+        let touchY = e.changedTouches[0].screenY;
+        let deltaX = touchStartX - touchX;
+        let deltaY = touchStartY - touchY;
+
+        // If swipe is mostly horizontal
+        if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 0) {
+          e.preventDefault();
+          lenis.scrollTo(lenis.scroll + deltaX, { immediate: true });
+          // Update start position to make it continuous
+          touchStartX = touchX;
+          touchStartY = touchY;
+        }
+      }, { passive: false });
     }
 
 
